@@ -3,9 +3,9 @@
 docker network inspect task-network >/dev/null 2>&1 || docker network create task-network
 
 git config core.fileMode false
-(  cd ./backend-api/ || exit
-   ./install.sh
-)
+
+# Start TaskRestApiService first (contains Fluentd and Kafka)
+(cd ./Backend/TaskRestApiService && cp .env.example .env && docker compose up -d --build)
 
 echo "Waiting for Kafka to become healthy..."
 until [ "$(docker inspect --format='{{.State.Health.Status}}' kafka 2>/dev/null)" == "healthy" ]; do
@@ -13,9 +13,10 @@ until [ "$(docker inspect --format='{{.State.Health.Status}}' kafka 2>/dev/null)
 done
 echo "Kafka is started"
 
-(cd ./Backend/AuthService && docker compose up -d --build) &
-(cd ./Backend/TaskStorageService && docker compose up -d --build) &
-(cd ./Backend/NotifyService && docker compose up -d --build) &
-(cd ./Frontend && docker compose up -d --build) &
+# Now start other services that depend on Fluentd
+(cd ./Backend/AuthService && cp .env.example .env && docker  compose up -d --build) &
+(cd ./Backend/TaskStorageService && cp .env.example .env && docker compose up -d --build) &
+(cd ./Backend/NotifyService && cp .env.example .env && docker compose up -d --build) &
+(cd ./Frontend && cp .env.example .env && docker compose up -d --build) &
 
 wait
