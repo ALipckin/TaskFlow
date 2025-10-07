@@ -2,9 +2,10 @@ package commands
 
 import (
 	"fmt"
-	"github.com/golang-jwt/jwt/v5"
 	"os"
 	"time"
+
+	"github.com/golang-jwt/jwt/v5"
 )
 
 func GenerateAdminToken() (string, error) {
@@ -19,10 +20,12 @@ func GenerateAdminToken() (string, error) {
 			"exp":     time.Now().Add(time.Hour * 24 * 999).Unix(),
 		})
 		tokenString, _ := token.SignedString([]byte(os.Getenv("JWT_SECRET")))
-		err := WriteToEnv(authTokenKey, tokenString)
-		if err != nil {
-			return "", err
-		}
+		// In containerized environments, we don't write to .env file
+		// The token is generated on-demand and can be persisted via environment variable
+		// err := WriteToEnv(authTokenKey, tokenString)
+		// if err != nil {
+		//     return "", err
+		// }
 		return tokenString, nil
 	} else {
 		return tokenString, nil

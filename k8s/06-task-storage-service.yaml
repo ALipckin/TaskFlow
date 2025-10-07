@@ -1,0 +1,116 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: task-storage-service
+  namespace: taskflow
+  labels:
+    app: task-storage-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: task-storage-service
+  template:
+    metadata:
+      labels:
+        app: task-storage-service
+    spec:
+      containers:
+      - name: task-storage-service
+        image: taskflow/task-storage-service:latest
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 50051
+        env:
+        - name: GRPC_PORT
+          valueFrom:
+            configMapKeyRef:
+              name: taskflow-config
+              key: GRPC_PORT
+        - name: DB_HOST
+          value: "task-db"
+        - name: DB_PORT
+          value: "5432"
+        - name: DB_USER
+          valueFrom:
+            secretKeyRef:
+              name: taskflow-secrets
+              key: task-db-user
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: taskflow-secrets
+              key: task-db-password
+        - name: DB_NAME
+          valueFrom:
+            secretKeyRef:
+              name: taskflow-secrets
+              key: task-db-name
+        - name: DB_URL
+          value: "host=task-db user=user password=password dbname=mydb port=5432 sslmode=disable"
+        - name: REDIS_HOST
+          valueFrom:
+            configMapKeyRef:
+              name: taskflow-config
+              key: REDIS_HOST
+        - name: REDIS_PORT
+          valueFrom:
+            configMapKeyRef:
+              name: taskflow-config
+              key: REDIS_PORT
+        - name: KAFKA_HOST
+          valueFrom:
+            configMapKeyRef:
+              name: taskflow-config
+              key: KAFKA_HOST
+        - name: KAFKA_PORT
+          valueFrom:
+            configMapKeyRef:
+              name: taskflow-config
+              key: KAFKA_PORT
+        livenessProbe:
+          tcpSocket:
+            port: 50051
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          tcpSocket:
+            port: 50051
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "200m"
+          limits:
+            memory: "512Mi"
+            cpu: "400m"
+      initContainers:
+      - name: wait-for-task-db
+        image: busybox:1.35
+        command: ['sh', '-c', 'until nc -z task-db 5432; do echo waiting for task-db; sleep 2; done;']
+      - name: wait-for-redis
+        image: busybox:1.35
+        command: ['sh', '-c', 'until nc -z redis 6379; do echo waiting for redis; sleep 2; done;']
+      - name: wait-for-kafka
+        image: busybox:1.35
+        command: ['sh', '-c', 'until nc -z kafka 9092; do echo waiting for kafka; sleep 2; done;']
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: task-storage-service
+  namespace: taskflow
+  labels:
+    app: task-storage-service
+spec:
+  ports:
+  - port: 50051
+    targetPort: 50051
+    protocol: TCP
+  selector:
+    app: task-storage-service

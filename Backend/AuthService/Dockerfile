@@ -10,10 +10,16 @@ RUN apk add --no-cache \
     libc6-compat \
     sqlite-dev
 
-WORKDIR /usr/local/bin/
+WORKDIR /app
 
-RUN go install github.com/githubnemo/CompileDaemon@latest
+# Copy go mod files first for better caching
+COPY go.mod go.sum ./
+RUN go mod download
 
-WORKDIR /usr/local/bin
+# Copy source code
+COPY . .
 
-CMD ["CompileDaemon", "-command=go run main.go"]
+# Build the application
+RUN go build -o auth-service main.go
+
+CMD ["./auth-service"]

@@ -1,0 +1,127 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: task-rest-api-service
+  namespace: taskflow
+  labels:
+    app: task-rest-api-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: task-rest-api-service
+  template:
+    metadata:
+      labels:
+        app: task-rest-api-service
+    spec:
+      containers:
+      - name: task-rest-api-service
+        image: taskflow/task-rest-api-service:latest
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 8080
+        - containerPort: 2345  # debug port
+        env:
+        - name: PORT
+          valueFrom:
+            configMapKeyRef:
+              name: taskflow-config
+              key: PORT
+        - name: PORT_DEBUG
+          valueFrom:
+            configMapKeyRef:
+              name: taskflow-config
+              key: PORT_DEBUG
+        - name: KAFKA_HOST
+          valueFrom:
+            configMapKeyRef:
+              name: taskflow-config
+              key: KAFKA_HOST
+        - name: KAFKA_PORT
+          valueFrom:
+            configMapKeyRef:
+              name: taskflow-config
+              key: KAFKA_PORT
+        - name: TASK_STORAGE_SERVICE_HOST
+          value: "task-storage-service"
+        - name: TASK_STORAGE_SERVICE_PORT
+          value: "50051"
+        - name: AUTH_SERVICE_HOST
+          value: "auth-service"
+        - name: AUTH_SERVICE_PORT
+          value: "8081"
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: taskflow-secrets
+              key: jwt-secret
+        - name: AUTH_SERVICE_URL
+          value: "http://auth-service:8081"
+        - name: CORS_ALLOW_ORIGINS
+          value: "http://localhost:5173,http://localhost:3000,http://localhost:5437"
+        - name: CORS_ALLOW_METHODS
+          value: "GET,POST,PUT,DELETE,OPTIONS,PATCH"
+        - name: CORS_ALLOW_HEADERS
+          value: "Content-Type,Authorization,X-Requested-With,Accept,Origin,Access-Control-Request-Method,Access-Control-Request-Headers"
+        - name: CORS_ALLOW_CREDENTIALS
+          value: "true"
+        - name: CORS_MAX_AGE
+          value: "86400"
+        - name: KAFKA_NOTIFY_TOPIC
+          value: "notifications"
+        - name: GIN_MODE
+          value: "release"
+        livenessProbe:
+          httpGet:
+            path: /
+            port: 8080
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "200m"
+          limits:
+            memory: "512Mi"
+            cpu: "400m"
+      initContainers:
+      - name: wait-for-kafka
+        image: busybox:1.35
+        command: ['sh', '-c', 'until nc -z kafka 9092; do echo waiting for kafka; sleep 2; done;']
+      - name: wait-for-task-storage-service
+        image: busybox:1.35
+        command: ['sh', '-c', 'until nc -z task-storage-service 50051; do echo waiting for task-storage-service; sleep 2; done;']
+      - name: wait-for-auth-service
+        image: busybox:1.35
+        command: ['sh', '-c', 'until nc -z auth-service 8081; do echo waiting for auth-service; sleep 2; done;']
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: task-rest-api-service
+  namespace: taskflow
+  labels:
+    app: task-rest-api-service
+spec:
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080
+    protocol: TCP
+  - name: debug
+    port: 2345
+    targetPort: 2345
+    protocol: TCP
+  selector:
+    app: task-rest-api-service

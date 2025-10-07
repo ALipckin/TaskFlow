@@ -1,0 +1,54 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Базовые ресурсы TaskFlow
+resources:
+  - 00-namespace.yaml
+  - 01-secrets-configmaps.yaml
+  - 02-databases.yaml
+  - 03-messaging.yaml
+  - 04-logging.yaml
+  - 05-auth-service.yaml
+  - 06-task-storage-service.yaml
+  - 07-task-rest-api-service.yaml
+  - 08-notify-service.yaml
+  - 09-frontend.yaml
+  - 10-ingress.yaml
+
+# Общие метки для всех ресурсов
+commonLabels:
+  project: taskflow
+  version: v1.0.0
+
+# Префикс для имен ресурсов (можно использовать для разных окружений)
+# namePrefix: dev-
+
+# Суффикс для имен ресурсов
+# nameSuffix: -v1
+
+# Образы (можно переопределить для разных окружений)
+images:
+  - name: taskflow/auth-service
+    newTag: latest
+  - name: taskflow/task-storage-service
+    newTag: latest
+  - name: taskflow/task-rest-api-service
+    newTag: latest
+  - name: taskflow/notify-service
+    newTag: latest
+  - name: taskflow/frontend
+    newTag: latest
+
+# Патчи для конкретных ресурсов (пример)
+# patchesStrategicMerge:
+#   - patches/increase-replicas.yaml
+
+# JSON патчи (пример)
+# patchesJson6902:
+#   - target:
+#       group: apps
+#       version: v1
+#       kind: Deployment
+#       name: auth-service
+#       namespace: taskflow
+#     path: patches/auth-service-resources.yaml

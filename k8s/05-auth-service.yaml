@@ -1,0 +1,100 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-service
+  namespace: taskflow
+  labels:
+    app: auth-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: auth-service
+  template:
+    metadata:
+      labels:
+        app: auth-service
+    spec:
+      containers:
+      - name: auth-service
+        image: taskflow/auth-service:latest
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 8081
+        env:
+        - name: PORT
+          value: "8081"
+        - name: DB_HOST
+          value: "auth-db"
+        - name: DB_PORT
+          value: "5432"
+        - name: DB_USER
+          valueFrom:
+            secretKeyRef:
+              name: taskflow-secrets
+              key: auth-db-user
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: taskflow-secrets
+              key: auth-db-password
+        - name: DB_NAME
+          valueFrom:
+            secretKeyRef:
+              name: taskflow-secrets
+              key: auth-db-name
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: taskflow-secrets
+              key: jwt-secret
+        - name: DB_URL
+          value: "host=auth-db user=root password=root dbname=auth_db port=5432 sslmode=disable"
+        - name: ADMIN_EMAIL
+          value: "admin@taskflow.com"
+        - name: ADMIN_PASS
+          value: "admin123"
+        - name: AUTH_SERVICE_TOKEN
+          value: ""
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8081
+          initialDelaySeconds: 60
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 6
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8081
+          initialDelaySeconds: 30
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 6
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "256Mi"
+            cpu: "200m"
+      initContainers:
+      - name: wait-for-auth-db
+        image: busybox:1.35
+        command: ['sh', '-c', 'until nc -z auth-db 5432; do echo waiting for auth-db; sleep 2; done;']
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-service
+  namespace: taskflow
+  labels:
+    app: auth-service
+spec:
+  ports:
+  - port: 8081
+    targetPort: 8081
+    protocol: TCP
+  selector:
+    app: auth-service

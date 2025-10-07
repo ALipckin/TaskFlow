@@ -5,23 +5,26 @@ RUN apk add --no-cache \
     bash \
     git \
     build-base \
-    protobuf-dev \
-    curl \
-    unzip
-
-WORKDIR /usr/local
-RUN curl -LO https://github.com/protocolbuffers/protobuf/releases/download/v21.8/protoc-21.8-linux-x86_64.zip \
-    && unzip protoc-21.8-linux-x86_64.zip \
-    && rm protoc-21.8-linux-x86_64.zip
+    protobuf-dev
 
 RUN go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.28 && \
     go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.3
 
-ENV PATH="/root/go/bin:$PATH"
-WORKDIR /usr/local/bin/
+WORKDIR /app
 
-RUN go install github.com/githubnemo/CompileDaemon@latest
+# Copy go mod files first for better caching
+COPY go.mod go.sum ./
+RUN go mod download
 
-WORKDIR /usr/local/bin
+# Copy source code
+COPY . .
 
-CMD ["CompileDaemon", "-command=go run main.go"]
+# Generate protobuf files using system protoc
+RUN protoc --go_out=. --go_opt=paths=source_relative \
+    --go-grpc_out=. --go-grpc_opt=paths=source_relative \
+    proto/task.proto
+
+# Build the application
+RUN go build -o task-storage-service main.go
+
+CMD ["./task-storage-service"]
