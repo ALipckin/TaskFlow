@@ -1,11 +1,12 @@
 package initializers
 
 import (
-	"github.com/gin-contrib/cors"
 	"log"
 	"os"
 	"strings"
 	"time"
+
+	"github.com/gin-contrib/cors"
 )
 
 func LoadCorsConfig() cors.Config {
@@ -27,5 +28,13 @@ func LoadCorsConfig() cors.Config {
 		AllowCredentials: allowCredentials,
 		MaxAge:           maxAgeDuration,
 	}
+
+	log.Printf("[CORS INIT] Loaded CORS configuration:")
+	log.Printf("  AllowOrigins:     %v", allowOrigins)
+	log.Printf("  AllowMethods:     %v", allowMethods)
+	log.Printf("  AllowHeaders:     %v", allowHeaders)
+	log.Printf("  AllowCredentials: %v", allowCredentials)
+	log.Printf("  MaxAge:           %v", maxAgeDuration)
+
 	return corsConfig
 }

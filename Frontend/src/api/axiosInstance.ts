@@ -1,8 +1,9 @@
 import axios from 'axios';
 import type { AxiosError } from 'axios';
+import { API_URLS } from './apiUrls';
 
 const axiosInstance = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL,
+  baseURL: API_URLS.BASE_URL
 });
 
 axiosInstance.interceptors.request.use((config) => {

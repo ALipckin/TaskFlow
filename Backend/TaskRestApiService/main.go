@@ -65,7 +65,9 @@ func main() {
 	grpcClient := initializers.InitTaskStorageService()
 	taskController := controllers.NewTaskController(grpcClient)
 
-	tasksGroup := r.Group("/tasks", middleware.RequireAuth)
+	api := r.Group("/api")
+
+	tasksGroup := api.Group("/tasks", middleware.RequireAuth)
 	{
 		tasksGroup.POST("", taskController.TasksCreate)
 		tasksGroup.GET("", taskController.TasksIndex)
@@ -73,12 +75,12 @@ func main() {
 		tasksGroup.PUT("/:id", taskController.TasksUpdate)
 		tasksGroup.DELETE("/:id", taskController.TasksDelete)
 	}
-	r.GET("/tasks/notifications", consumers.HandleWebSocketConnection)
+	api.GET("/tasks/notifications", consumers.HandleWebSocketConnection)
 
 	authHost := os.Getenv("AUTH_SERVICE_URL")
 	authController := controllers.NewAuthController(authHost)
 
-	authGroup := r.Group("/auth")
+	authGroup := api.Group("/auth")
 	{
 		authGroup.POST("/login", authController.Login)
 		authGroup.POST("/register", authController.Register)
