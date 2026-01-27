@@ -2,6 +2,8 @@
 
 docker network inspect task-network >/dev/null 2>&1 || docker network create task-network
 
+git submodule sync
+git submodule update --init --recursive
 git config core.fileMode false
 
 # Start TaskRestApiService first (contains Fluentd and Kafka)
